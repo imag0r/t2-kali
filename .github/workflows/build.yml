@@ -51,5 +51,8 @@ jobs:
             ${{ runner.temp }}/t2-job/*.log
             ${{ runner.temp }}/t2-job/out/*.log
             ${{ runner.temp }}/t2-job/out/resources.tsv
+            ${{ runner.temp }}/t2-job/out/*.deb
+            ${{ runner.temp }}/t2-job/out/kernel.config
+            ${{ runner.temp }}/t2-job/out/manifest.txt
           if-no-files-found: ignore
           retention-days: 1

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs only in the disposable Debian cloud guest, initially via NoCloud.
-set -Eeuo pipefail
+set -Eeuxo pipefail
+PS4='+ guest:${LINENO}: '
 exec >/dev/ttyS0 2>&1
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
 cd /var/lib/t2-smoke
@@ -55,7 +56,9 @@ EOF
     update-grub
     old_entry=$(grub_entry "$stock")
     grub-set-default "$old_entry"
-    apt=(apt-get -o Dir::Etc::sourcelist=/mnt/seed/test.sources -o Dir::Etc::sourceparts=- -o DPkg::Lock::Timeout=60)
+    apt=(apt-get -o Dir::Etc::sourcelist=/mnt/seed/test.sources -o Dir::Etc::sourceparts=-
+      -o DPkg::Lock::Timeout=60 -o Dpkg::Use-Pty=0 -o Dpkg::Progress-Fancy=0
+      -o APT::Color=0 -o Acquire::Retries=3)
     "${apt[@]}" update --error-on=any
     "${apt[@]}" install -y --no-install-recommends --no-remove podman uidmap dbus-user-session \
       busybox-static passt nftables /mnt/seed/headers.deb /mnt/seed/image.deb
