@@ -27,6 +27,8 @@ gh run list -R $repo --workflow build.yml --limit 3
 
 Use `gh run watch RUN_ID -R $repo --exit-status` and `gh run view RUN_ID -R $repo --log-failed`. The job summary records duration and disk measurements. Successful trusted builds retain `tested-RUN_ID.ATTEMPT` for **one day**; download with `gh run download RUN_ID -R $repo -n tested-RUN_ID.ATTEMPT`. These are CI artifacts, not stable releases. PR jobs cannot publish. Source, build, package or VM failures stop the pipeline; inspect the Actions log and failure artifact.
 
+For optional patch investigation in WSL2 Debian, clone into its Linux filesystem (`~/src/t2-kali`), not `/mnt/c` or `/mnt/d`. Use `python3 -m unittest discover -s tests` there. Do not configure a self-hosted runner.
+
 Routine builds run exclusively on public `ubuntu-24.04` x64 (standard: 4 CPUs, 16 GB RAM, 14 GB SSD; 6-hour platform job limit). CI measures real free space, reclaims only unused SDKs on the disposable VM, builds a single variant and uses no cache. No paid runners or storage are required by design. Set a zero-spend budget before enabling Actions; account storage is shared. Keep release binaries in Releases, not Actions or Pages. Recheck [runner hardware](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [job/storage limits](https://docs.github.com/en/actions/reference/limits) (Free: 500 MB artifact allowance, 10 GB cache) and [billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) when changing retention or visibility.
 
 ## Review an upstream update
