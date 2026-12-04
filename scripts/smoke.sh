@@ -51,7 +51,6 @@ printf 'instance-id: t2-smoke\nlocal-hostname: t2-smoke\n' >seed/meta-data
 cat >seed/user-data <<'EOF'
 #!/bin/bash
 set -eu
-exec >/dev/ttyS0 2>&1
 mkdir -p /mnt/seed /var/lib/t2-smoke
 mount -o ro LABEL=cidata /mnt/seed
 install -m 755 /mnt/seed/guest.sh /var/lib/t2-smoke/guest.sh
@@ -88,7 +87,9 @@ boot() {
     -drive if=virtio,format=raw,readonly=on,file=seed.iso \
     -nic "$nic" -boot order=c -display none -monitor none -no-reboot -serial "file:$log"
   # A QEMU exit code alone is not evidence of userspace or the intended boot.
-  if ! tr -d '\r' <"$log" | grep -Fx -- "T2-SMOKE $phase OK $release"; then
+  # cloud-init prefixes first-boot output; later systemd stages write the same
+  # marker to the console. Match the literal marker without trusting QEMU exit.
+  if ! grep -Fq -- "T2-SMOKE $phase OK $release" "$log"; then
     echo "No successful $phase result in $log" >&2; return 1
   fi
 }

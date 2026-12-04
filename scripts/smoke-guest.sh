@@ -2,7 +2,6 @@
 # Runs only in the disposable Debian cloud guest, initially via NoCloud.
 set -Eeuxo pipefail
 PS4='+ guest:${LINENO}: '
-exec >/dev/ttyS0 2>&1
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
 cd /var/lib/t2-smoke
 phase=${1:-$(cat phase)}
@@ -86,6 +85,8 @@ After=systemd-user-sessions.service systemd-logind.service
 [Service]
 Type=oneshot
 ExecStart=/bin/bash /var/lib/t2-smoke/guest.sh
+StandardOutput=journal+console
+StandardError=journal+console
 TimeoutStartSec=7min
 [Install]
 WantedBy=multi-user.target
@@ -100,6 +101,7 @@ EOF
     [[ $(stat -fc %T /sys/fs/cgroup) == cgroup2fs ]]
     for controller in cpu memory pids; do grep -w "$controller" /sys/fs/cgroup/cgroup.controllers; done
     modinfo -k "$release" kvm_intel >/dev/null # Packaging only; no nested-KVM assertion.
+    for module in cfg80211 mac80211 rtl8187 zd1211rw carl9170; do modinfo -k "$release" "$module" >/dev/null; done
     ip link add smoke0 type veth peer name smoke1
     ip link add smokebr type bridge
     ip link set smoke0 master smokebr
