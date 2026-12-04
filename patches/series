@@ -23,4 +23,6 @@ t2/8001-Add-APFS-driver.patch
 t2/8002-Necessary-modifications-to-build-APFS-with-the-kerne.patch
 t2/9003-PATCH-wireless-next-v2-wifi-brcmfmac-Improve-D3-substate-entering-timeout-handling.patch
 t2/9006-wifi-brcmfmac-keep-ND-offload-off-on-the-BCM4355-and.patch
+0001-kali-wifi-injection.patch
+0002-kali-carl9170-monitor-injection.patch
 0001-trixie-package-integration.patch

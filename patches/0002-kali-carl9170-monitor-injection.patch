@@ -1,0 +1,42 @@
+From c46a994dd78befbe94e66771db41c18351be2aae Mon Sep 17 00:00:00 2001
+From: Steve deRosier <derosier@cal-sierra.com>
+Date: Fri, 29 Sep 2017 10:48:19 -0700
+Subject: [PATCH] wireless: carl9170: enable sniffer promisc flag for injection
+
+Ported without semantic changes from Kali Linux packaging revision
+5ba7bfa9bd6a4b2373500f5a41e60e3d1e10335e to Linux 6.18.66.
+
+The flag allows probe responses addressed to spoofed source addresses to reach
+the driver during authorized injection testing. It deliberately does not
+restore AR9170_MAC_RX_CTRL_ACK_IN_SNIFFER, which previously caused spurious ACK
+noise.
+
+Signed-off-by: Steve deRosier <derosier@cal-sierra.com>
+--- a/drivers/net/wireless/ath/carl9170/mac.c
++++ b/drivers/net/wireless/ath/carl9170/mac.c
+@@ -309,6 +309,7 @@ int carl9170_set_operating_mode(struct ar9170 *ar)
+ 	u32 rx_ctrl = AR9170_MAC_RX_CTRL_DEAGG |
+ 		      AR9170_MAC_RX_CTRL_SHORT_FILTER;
+ 	u32 sniffer = AR9170_MAC_SNIFFER_DEFAULTS;
++	u32 mac_ftf = AR9170_MAC_FTF_DEFAULTS;
+ 	int err = 0;
+ 
+ 	rcu_read_lock();
+@@ -369,6 +370,9 @@ int carl9170_set_operating_mode(struct ar9170 *ar)
+ 
+ 	if (ar->sniffer_enabled) {
+ 		enc_mode |= AR9170_MAC_ENCRYPTION_RX_SOFTWARE;
++		mac_ftf = AR9170_MAC_FTF_MONITOR;
++		sniffer |= AR9170_MAC_SNIFFER_ENABLE_PROMISC;
++		mac_addr = NULL;
+ 	}
+ 
+ 	err = carl9170_set_mac_reg(ar, AR9170_MAC_REG_MAC_ADDR_L, mac_addr);
+@@ -380,6 +384,7 @@ int carl9170_set_operating_mode(struct ar9170 *ar)
+ 		return err;
+ 
+ 	carl9170_regwrite_begin(ar);
++	carl9170_regwrite(AR9170_MAC_REG_FRAMETYPE_FILTER, mac_ftf);
+ 	carl9170_regwrite(AR9170_MAC_REG_SNIFFER, sniffer);
+ 	carl9170_regwrite(AR9170_MAC_REG_CAM_MODE, cam_mode);
+ 	carl9170_regwrite(AR9170_MAC_REG_ENCRYPTION, enc_mode);

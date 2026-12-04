@@ -28,6 +28,7 @@ make -C "$src" O="$PWD" olddefconfig
 
 require() { grep -Eq "^CONFIG_$1=($2)$" .config || { echo "Required CONFIG_$1=($2) not satisfied" >&2; exit 1; }; }
 for symbol in "${t2[@]}"; do require "$symbol" m; done
+for symbol in CFG80211 MAC80211 RTL8187 ZD1211RW CARL9170; do require "$symbol" m; done
 for symbol in X86_64 EFI EFI_STUB EFI_PARTITION INTEL_IOMMU MODULES MODVERSIONS FW_LOADER \
     PCI BRCMFMAC_PCIE BRCMDBG BLK_DEV_INITRD RD_GZIP SERIAL_8250 SERIAL_8250_CONSOLE \
     DEVTMPFS PROC_FS SYSFS TMPFS TMPFS_POSIX_ACL NAMESPACES USER_NS PID_NS UTS_NS IPC_NS NET_NS \

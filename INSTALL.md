@@ -91,12 +91,13 @@ For each item record **known-good result, candidate result and any limitation** 
 
 - [ ] Boot and, if applicable, unlock using the internal keyboard; internal SSD read/write, clean shutdown and reboot.
 - [ ] Internal keyboard, trackpad, Touch Bar, keyboard/display backlight and display output.
-- [ ] Internal Wi-Fi association/traffic and Bluetooth pairing/audio compared with baseline; test an external wireless adapter on an authorized network if applicable.
+- [ ] Internal Wi-Fi association/traffic and Bluetooth pairing/audio compared with baseline. For each intended external adapter, record `lsusb`, loaded driver/firmware, `iw list` monitor support, monitor-mode capture and an injection self-test against owned or explicitly authorized equipment. Confirm ordinary association still works afterward. The selected Kali changes target mac80211/cfg80211, RTL8187, ZD1211RW and CARL9170—not internal brcmfmac injection.
 - [ ] Speakers (start quietly), microphone capture and webcam image.
 - [ ] USB-C/Thunderbolt peripherals, external display and reconnect.
 - [ ] Suspend/resume more than once, lid wake, input/network recovery, AC/battery charging and drain compared with baseline.
 - [ ] Matching headers, required DKMS modules loaded, boot/initramfs and GRUB intact; compare relevant `journalctl -b -k` warnings with `GOOD`.
 - [ ] As a normal user, test rootless Podman (`podman info`) and run a trusted image. Enter the existing Kali Distrobox, verify `uname -r` matches the host and run a normal application. With none set up yet, install `podman distrobox` **from Debian** and run `distrobox create --name kali-t2 --image docker.io/kalilinux/kali-rolling:latest`, then `distrobox enter kali-t2`. Install any Kali userspace packages **inside** that box only; do not grant broad privileges or treat Distrobox as a malware sandbox.
+- [ ] If Kali tools must control a host wireless interface from Distrobox, use a dedicated test container and grant only the required host networking plus `NET_ADMIN`/`NET_RAW` access for the authorized session. Rootless defaults normally cannot administer the host radio. Do not make the general Kali box privileged; remove the dedicated container or access afterward.
 - [ ] Check `/dev/kvm` access as the normal VM user and boot an existing trusted VM **with KVM acceleration**, not TCG. Record if unavailable.
 - [ ] Reboot again without choosing the candidate. Confirm `uname -r` equals `GOOD` and the known-good hardware baseline is restored. This rollback boot is mandatory even for an otherwise successful candidate.
 

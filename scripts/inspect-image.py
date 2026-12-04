@@ -9,8 +9,11 @@ def inspect(release, config_path):
     prefix = f"lib/modules/{release}/"
     needed_files = {f"boot/{name}-{release}" for name in ("vmlinuz", "System.map", "config")}
     needed_files.update(prefix + name for name in ("modules.dep", "modules.order", "modules.builtin"))
-    needed_modules = {"t2bce_core", "t2bce_dma", "t2bce_vhci", "t2bce_audio", "t2bce_ave",
-                      "hid-appletb-bl", "hid-appletb-kbd", "appletbdrm", "hci_bcm4377", "apfs"}
+    needed_modules = {
+        "t2bce_core", "t2bce_dma", "t2bce_vhci", "t2bce_audio", "t2bce_ave",
+        "hid-appletb-bl", "hid-appletb-kbd", "appletbdrm", "hci_bcm4377", "apfs",
+        "cfg80211", "mac80211", "rtl8187", "zd1211rw", "carl9170",
+    }
     config = Path(config_path).read_bytes()
     count = 0
     with tarfile.open(mode="r|", fileobj=sys.stdin.buffer) as archive:
