@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "kernel": {
+    "series": "6.18",
+    "version": "6.18.66",
+    "url": "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.66.tar.xz",
+    "sha256": "ec20b4abccab56c0656ae93aa869d650b3436edb6a88cf557b66fb44911811a9"
+  },
+  "upstream_packaging": {
+    "branch": "LTS",
+    "commit": "8c54e255912b949462df98cd861dd4ba6944bfeb",
+    "kernel_version": "6.18.66",
+    "recipe_sha256": "c5a672a36a331e92e0ccae0f17851761a362ffcab95723263c1cc4776bdbfda7",
+    "debian_config_sha256": "a1c5eb9663383041acd294e2204d3d9b188dbce5d37dd44b1b080607ffc0a429"
+  },
+  "t2": {
+    "branch": "6.18",
+    "commit": "315efa360952654bdf3b74f30d667afada2ef203",
+    "archive_sha256": "a8a3451cdc543141bb0b1c7ab8a9263a15a20d96c4a3aeabaf098d12844fadab",
+    "patch_base_version": "6.18.65"
+  },
+  "drivers": {
+    "t2bce": {
+      "included_commit": "5733d01d5d9bf9beb1f92840bcd5ac2a89dcd36d",
+      "upstream_head": "5733d01d5d9bf9beb1f92840bcd5ac2a89dcd36d"
+    },
+    "linux-apfs-rw": {
+      "included_commit": "e9bd164b346c1cfae8bf4cb199ee41eef3438e30",
+      "upstream_head": "e9bd164b346c1cfae8bf4cb199ee41eef3438e30",
+      "license_sha256": "e6d6a009505e345fe949e1310334fcb0747f28dae2856759de102ab66b722cb4"
+    }
+  },
+  "kali": {
+    "linux": {
+      "branch": "kali/master",
+      "commit": "5ba7bfa9bd6a4b2373500f5a41e60e3d1e10335e",
+      "patch_tree": "06df39d5550819907b2d7bf1e81b462b60e54972",
+      "series_sha256": "7ac71d256449878b12ffba3da094dac7682f3a99cf9488652a275d8715952b54"
+    },
+    "wireless-patches": {
+      "branch": "master",
+      "commit": "2e0b25aab4d3f0ed3901e9f986586bd5094ec561"
+    }
+  },
+  "build_image": {
+    "tag": "trixie",
+    "reference": "docker.io/library/debian@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9",
+    "apt_snapshot": "20261124T052822Z"
+  },
+  "reviewed": {
+    "packaging_recipe_sha256": "c5a672a36a331e92e0ccae0f17851761a362ffcab95723263c1cc4776bdbfda7",
+    "kali_patch_tree": "06df39d5550819907b2d7bf1e81b462b60e54972",
+    "wireless_commit": "2e0b25aab4d3f0ed3901e9f986586bd5094ec561"
+  }
+}

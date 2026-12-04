@@ -1,0 +1,56 @@
+name: Promote Mac-tested candidate
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Immutable candidate tag
+        required: true
+        type: string
+      manifest_sha256:
+        description: SHA-256 of the authenticated SHA256SUMS tested on the Mac
+        required: true
+        type: string
+      report_url:
+        description: Hardware checklist and rollback evidence (issue, PR or discussion in this repository)
+        required: true
+        type: string
+      tested:
+        description: I tested this candidate on MacBookPro15,2 and booted the known-good kernel again
+        required: true
+        type: boolean
+permissions: {}
+concurrency:
+  group: stable-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: inputs.tested && github.event.repository.private == false && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: stable
+    permissions:
+      contents: write
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      REPORT: ${{ inputs.report_url }}
+      TESTED_HASH: ${{ inputs.manifest_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the immutable release, signer and tested asset set
+        run: |
+          [[ $TAG =~ ^t2-kali-[1-9][0-9]*\.[1-9][0-9]*$ ]]
+          gh release verify "$TAG"
+          gh release download "$TAG" -p SHA256SUMS
+          sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          gh attestation verify SHA256SUMS --repo "$GH_REPO" --deny-self-hosted-runners \
+            --source-ref "$GITHUB_REF" --source-digest "$sha" --signer-workflow "$GH_REPO/.github/workflows/candidate.yml"
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | python3 scripts/release_gate.py promote
+      - name: Promote in place without replacing or rebuilding assets
+        run: |
+          gh release edit "$TAG" --prerelease=false --latest \
+            --notes "MacBookPro15,2 validation: $REPORT. Tested SHA256SUMS: $TESTED_HASH. See INSTALL.md at the release tag."

@@ -2,3 +2,7 @@
 /patches/custom-drivers.patch
 /releases
 /linux-*
+/work/
+/out/
+__pycache__/
+*.deb

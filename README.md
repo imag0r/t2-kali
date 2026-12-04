@@ -1,150 +1,50 @@
-# T2 Debian and Ubuntu Kernel
+# T2 kernel for Debian 13 with Kali containers
 
-Debian and Ubuntu/Mint kernel with Apple T2 patches built-in. This repo will try to keep up with kernel new releases.
+This fork packages one amd64 kernel for the **MacBookPro15,2 (A1989)**. Debian Trixie owns the host, kernel, firmware and bootloader. Kali Rolling is optional userspace in rootless Podman/Distrobox; it does not supply the host kernel. **Do not add Kali APT sources to Debian.** Use a VM, not Distrobox, for untrusted software.
 
-![Build Kernel Package](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel/actions/workflows/kernel.yml/badge.svg?branch=LTS)
+Start with [installation, physical tests and rollback](INSTALL.md). A green Actions build is evidence about a Debian VM, **not** about the internal SSD, keyboard, Wi-Fi, audio, suspend or recovery on a T2 Mac. Keep a known-good upstream T2 kernel installed.
 
-This project is closely inspired by mikeeq/mbp-fedora-kernel and marcosfad/mbp-ubuntu-kernel. Thank you @mikeeq and @marcosfad for the scripts and setup.
+## What is maintained
 
-Special thanks to @Redecorating for the CI.
+- `downstream` is based on the conventional [T2 LTS branch](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel/tree/LTS), not Mainline or XanMod. The initial upstream packaging commit is `8c54e255912b949462df98cd861dd4ba6944bfeb` (Linux 6.18.66). Keep `upstream/LTS` unmodified for comparisons.
+- **T2-only CI baseline:** upstream's [Trixie job at that exact packaging commit](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel/actions/runs/46508746628/job/142166313756) succeeded in 1h 18m 51s on `ubuntu-latest`; its [release](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel/releases/tag/v6.18.66-1) contains the matching `6.18.66-1-t2-trixie` amd64 image and headers. This establishes the comparison build, not success of our fork. Upstream fetched its T2 branch by HEAD, so do not assume a byte-identical patch set.
+- [sources.lock](sources.lock) identifies our build inputs; [PATCHES.md](PATCHES.md) records the audit. Our stack: 23 numbered T2 patches and one Debian package integration patch, **no Kali patches**. Debian's entire quilt series is not a dependency. No external adapter or additional wireless feature is assumed.
+- The build uses the upstream Debian config, T2 modules and Linux Debian packaging in a digest-pinned Trixie container. It disables expensive debug information to fit the runner; this sacrifices BTF/CO-RE tooling. Image, modules and headers share a build-specific kernel release. No `linux-libc-dev`, debug package, automatic upgrade metapackage or flat APT repository is distributed.
+- Each candidate carries corresponding source, effective config, locked inputs, patch audit, build environment, package checks and VM logs. Use the scripts at its exact tag for build instructions. Debian build dependencies come from a signed timestamped snapshot; the hosted runner image can change. This is **not** a claim of bit-for-bit reproducibility. Never commit or redistribute extracted Apple firmware.
 
-**If this repo helped you in any way, consider inviting a coffee to the people in the [credits](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel#credits) (links given [here](https://wiki.t2linux.org/contribute/)).**
+## Build from Windows
 
-## INSTALLATION
+Git for Windows, `gh` and an account with workflow access suffice. WSL, Docker Desktop and a local compiler are not required. In PowerShell:
 
-### Using the apt repo
-
-Firstly add the [t2-ubuntu-repo](https://adityagarg8.github.io/t2-ubuntu-repo/) apt repo. You need to follow these steps to add it:
-
-1. Identify your release codename. It is: 
-  
-    a) `jammy` for **Ubuntu 22.04**
-
-    b) `noble` for **Ubuntu 24.04**
-
-    c) `resolute` for **Ubuntu 26.04**
-    
-    d) `stonking` for **Ubuntu 26.10**
-
-    e) `bookworm` for **Debian 12**
-
-    f) `trixie` for **Debian 13**
-
-    g) `testing` for **Debian testing**
-
-    You can also run `lsb_release -a` to identify your codename.
-
-2. Run the following (taking `noble` as the example, just replace it with your release codename in the first line):
-
-```bash
-CODENAME=noble
-curl -s --compressed "https://adityagarg8.github.io/t2-ubuntu-repo/KEY.gpg" | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/t2-ubuntu-repo.gpg >/dev/null
-sudo curl -s --compressed -o /etc/apt/sources.list.d/t2.list "https://adityagarg8.github.io/t2-ubuntu-repo/t2.list"
-echo "deb [signed-by=/etc/apt/trusted.gpg.d/t2-ubuntu-repo.gpg] https://github.com/AdityaGarg8/t2-ubuntu-repo/releases/download/${CODENAME} ./" | sudo tee -a /etc/apt/sources.list.d/t2.list
-sudo apt update
+```powershell
+git clone --branch downstream https://github.com/imag0r/t2-kali.git
+cd t2-kali
+git remote add upstream https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel.git
+$repo = 'imag0r/t2-kali'
+gh workflow run build.yml -R $repo --ref downstream
+gh run list -R $repo --workflow build.yml --limit 3
 ```
 
-Currently, 2 types of kernel variants are available. You can use anyone as per your choice:
+Use `gh run watch RUN_ID -R $repo --exit-status` and `gh run view RUN_ID -R $repo --log-failed`. The job summary records duration and disk measurements. Successful trusted builds retain `tested-RUN_ID.ATTEMPT` for **one day**; download with `gh run download RUN_ID -R $repo -n tested-RUN_ID.ATTEMPT`. These are CI artifacts, not stable releases. PR jobs cannot publish. Source, build, package or VM failures stop the pipeline; inspect the Actions log and failure artifact.
 
-1. Mainline kernels:
+Routine builds run exclusively on public `ubuntu-24.04` x64 (standard: 4 CPUs, 16 GB RAM, 14 GB SSD; 6-hour platform job limit). CI measures real free space, reclaims only unused SDKs on the disposable VM, builds a single variant and uses no cache. No paid runners or storage are required by design. Set a zero-spend budget before enabling Actions; account storage is shared. Keep release binaries in Releases, not Actions or Pages. Recheck [runner hardware](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [job/storage limits](https://docs.github.com/en/actions/reference/limits) (Free: 500 MB artifact allowance, 10 GB cache) and [billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) when changing retention or visibility.
 
-    If you want to install **Mainline** kernels, install `linux-t2` package:
+## Review an upstream update
 
-    ```bash
-    sudo apt install linux-t2
-    ```
+`upstream-check.yml` runs weekly on the default branch, or use `gh workflow run upstream-check.yml -R $repo --ref downstream`. Enable fork workflows explicitly; [GitHub can disable schedules after inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). The job is read-only. It logs discovery, compares `sources.lock`, and, on change, attempts the proposed patch stack and saves `source-proposal` for seven days, including on patch failure. A failure never changes published releases.
 
-2. LTS kernels:
+1. `gh run download RUN_ID -R $repo -n source-proposal -D proposal`. Inspect `proposal/sources.diff` and `discovery.txt`. Compare the actual LTS recipe, T2 configs, T2 patch contents/order and Kali diff at the old/new commits; a checksum update is **not** a compatibility review.
+2. `git fetch upstream LTS`; `git switch -c review/sources`. Copy the reviewed lock from `proposal/`; explicitly port changed upstream config/build steps and update `PATCHES.md`. For conflicts, inspect the first failed hunk against the new tree. Fix or consciously drop a patch with a documented reason. Do not ignore a failed apply, accept fuzz, or silently reuse an old resolution.
+3. Commit only the reviewed changes, push that branch to `origin`, and open a PR with `gh pr create -R $repo --base downstream`. A human-created PR triggers `build.yml`; no bot PR, PAT or token-trigger dependency. Review actual package checks, resource usage and boot logs before merge. The default-branch build after merge supplies release assets, not the PR job.
 
-    If you want to install **LTS** kernels, install `linux-t2-lts` package:
+## Publish and promote (two separate owner decisions)
 
-    ```bash
-    sudo apt install linux-t2-lts
-    ```
+1. Protect `downstream`, restrict workflow edits and restrict the `stable` deployment environment to trusted maintainers/default branch. Enable **immutable releases** in repository settings before publishing. An administrator can check `gh api repos/imag0r/t2-kali/immutable-releases --jq .enabled`; only if it returns `true`, set `gh variable set IMMUTABLE_RELEASES_CONFIRMED -R $repo --body true`. Clear this variable if the policy changes. No long-lived signing key is needed.
+2. Before the trusted artifact expires, run `gh workflow run candidate.yml -R $repo --ref downstream -f build_run=RUN_ID`. Only a successful `build.yml` run at the **current** downstream commit qualifies. The workflow authenticates the manifest via GitHub OIDC, publishes `t2-kali-RUN_ID.ATTEMPT` as a prerelease, and checks the immutable release. It never replaces an existing asset or marks a build stable. An interrupted draft requires inspection, not `--clobber`.
+3. Verify the release, signer, checksums, install and roll back as described in [INSTALL.md](INSTALL.md). Record the tested manifest digest and per-device results. A digest by itself does not identify the publisher.
+4. **Only after the Mac test and known-good reboot**, dispatch `promote.yml` on `downstream` with `tag`, `manifest_sha256`, `report_url` and `tested=true`. Use a report in an issue, PR or discussion of this fork. The gate checks the existing immutable prerelease, attestation, digest and asset list before editing only its release metadata. No checkout of candidate code for execution, no rebuild, no upload and no machine deployment.
 
-3. Mainline Xanmod kernels:
-
-    If you want to install **Mainline Xanmod** kernels, install `linux-t2-xanmod` package:
-
-    ```bash
-    sudo apt install linux-t2-xanmod
-    ```
-
-4. LTS Xanmod kernels:
-
-    If you want to install **LTS Xanmod** kernels, install `linux-t2-xanmod-lts` package:
-
-    ```bash
-    sudo apt install linux-t2-xanmod-lts
-    ```
-
-Now, whenever a new kernel is released, you can use **Software updater** or run `sudo apt upgrade` to get it.
-
-#### Changing kernel variant:
-
-If you want to change the kernel variant, say from Mainline to LTS, first install the package of the kernel, and then remove the current kernel. Eg, if you wanna switch to LTS from Mainline, run:
-
-```bash
-sudo apt install linux-t2-lts
-sudo apt remove linux-headers-$(uname -r) linux-image-$(uname -r)
-```
-
-Simply replace `linux-t2-lts` in the above command with the kernel variant you want to use.
-
-### Download package manually
-
-Download the .deb packages of **linux-headers** and **linux-image** of the kernel you wish to install from the [releases](https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel/releases) section.
-
-Install **linux-headers** first and then **linux-image** using `apt` and restart your Mac. In case you do not know how to do so, follow the instructions given below. Else you are good to go.
-
-On terminal, type `sudo apt install ` and then drag and drop the **linux-headers** file to the terminal and press enter/return key.
-
-Do the similar process for **linux-images** package.
-
-Restart your Mac.
-
-### Building yourself
-
-Clone the repo using
-```bash
-git clone https://github.com/t2linux/T2-Debian-and-Ubuntu-Kernel
-```
-
-Open a terminal window and run
-
-```bash
-cd T2-Debian-and-Ubuntu-Kernel
-sudo ./build.sh
-```
-
-The kernel shall take around an hour to compile. After that you shall find three .deb packages in `/root/work`.
-
-Install the **linux-headers** package first using `apt`. In case you do not know how to do so, follow the instructions described in the above **The easy way** section. Similarly install the **linux-image** package too.
-
-Restart your Mac.
-
-You may then delete the `/root/work` directory using `sudo rm -r /root/work` to free up space.
-
-## Docs
-
-- Discord: <https://discord.gg/Uw56rqW>
-- WiFi firmware:
-  - <https://wiki.t2linux.org/guides/wifi/>
-- blog `Installing Fedora 31 on a 2018 Mac mini`: <https://linuxwit.ch/blog/2020/01/installing-fedora-on-mac-mini/>
-- iwd:
-  - <https://iwd.wiki.kernel.org/networkconfigurationsettings>
-  - <https://wiki.archlinux.org/index.php/Iwd>
-  - <https://www.vocal.com/secure-communication/eap-types/>
-
-### Ubuntu
-
-- <https://wiki.ubuntu.com/KernelTeam/GitKernelBuild>
-- <https://help.ubuntu.com/community/Repositories/Personal>
-- <https://medium.com/sqooba/create-your-own-custom-and-authenticated-apt-repository-1e4a4cf0b864>
-- <https://help.ubuntu.com/community/Kernel/Compile>
-- <https://wiki.ubuntu.com/Kernel/BuildYourOwnKernel>
-- <https://www.linux.com/training-tutorials/kernel-newbie-corner-building-and-running-new-kernel/>
-- <https://wiki.ubuntu.com/KernelTeam/KernelMaintenance>
+No automated stable promotion and no signed APT channel. The original upstream [flat repository](https://github.com/AdityaGarg8/t2-ubuntu-repo) is a possible later distribution model, not a dependency of this fork.
 
 ## Credits
 

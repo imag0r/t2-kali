@@ -1,0 +1,47 @@
+Subject: [PATCH] kbuild: declare Trixie runtime dependencies and run header hooks
+
+Keep the image's standard initramfs and bootloader hooks. Ensure there is
+an initramfs builder to service them, and let DKMS react when headers are
+configured after the image. No bootloader, DKMS module or firmware is
+bundled, and no hook acts on another kernel release.
+
+--- a/scripts/package/mkdebian
++++ b/scripts/package/mkdebian
+@@ -218,6 +218,7 @@
+ Package: $packagename-${KERNELRELEASE}
+ Architecture: $debarch
++Depends: kmod, initramfs-tools | linux-initramfs-tool
+ Description: Linux kernel, version ${KERNELRELEASE}
+  This package contains the Linux kernel, modules and corresponding other
+  files, version: ${KERNELRELEASE}.
+ EOF
+@@ -241,6 +242,7 @@
+ Package: linux-headers-${KERNELRELEASE}
+ Architecture: $debarch
++Depends: build-essential, libelf-dev, libdw-dev, libssl-dev
+ Build-Profiles: <!pkg.${sourcename}.nokernelheaders>
+ Description: Linux kernel headers for ${KERNELRELEASE} on $debarch
+  This package provides kernel header files for ${KERNELRELEASE} on $debarch
+  .
+--- a/scripts/package/builddeb
++++ b/scripts/package/builddeb
+@@ -150,6 +150,19 @@
+ 	mkdir -p $pdir/lib/modules/$version/
+ 	ln -s /usr/src/linux-headers-$version $pdir/lib/modules/$version/build
++	mkdir -p "$pdir/DEBIAN"
++	cat <<-EOF > "$pdir/DEBIAN/postinst"
++	#!/bin/sh
++	set -e
++	[ "\$1" = configure ] || exit 0
++	set --
++	for dir in /etc/kernel/header_postinst.d /usr/share/kernel/header_postinst.d; do
++		[ ! -d "\$dir" ] || set -- "\$@" "\$dir"
++	done
++	[ "\$#" = 0 ] || run-parts --arg="$version" "\$@"
++	exit 0
++	EOF
++	chmod 755 "$pdir/DEBIAN/postinst"
+ }
+ 
+ install_libc_headers () {
+ 	pdir=debian/$1

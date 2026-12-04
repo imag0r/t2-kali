@@ -1,0 +1,26 @@
+# Verbatim paths relative to the pinned T2 snapshot, then our patches/.
+# Do not sort at build time, glob for missing patches, or silently skip any.
+t2/1001-Add-t2bce-driver-stack.patch
+t2/1002-Integrate-t2bce-driver-stack.patch
+t2/1003-Fix-for-6.18.patch
+t2/2008-i915-4-lane-quirk-for-mbp15-1.patch
+t2/2009-apple-gmux-allow-switching-to-igpu-at-probe.patch
+t2/3001-applesmc-convert-static-structures-to-drvdata.patch
+t2/3002-applesmc-make-io-port-base-addr-dynamic.patch
+t2/3003-applesmc-switch-to-acpi_device-from-platform.patch
+t2/3004-applesmc-key-interface-wrappers.patch
+t2/3005-applesmc-basic-mmio-interface-implementation.patch
+t2/3006-applesmc-fan-support-on-T2-Macs.patch
+t2/3007-applesmc-Add-iMacPro-to-applesmc_whitelist.patch
+t2/3008-applesmc-make-applesmc_remove-void.patch
+t2/3009-applesmc-battery-charge-limiter.patch
+t2/4001-asahi-trackpad.patch
+t2/4003-HID-apple-ignore-the-trackpad-on-T2-Macs.patch
+t2/4004-HID-magicmouse-Add-support-for-trackpads-found-on-T2.patch
+t2/5001-HID-appletb-kbd-add-option-to-switch-default-layer-o.patch
+t2/7001-drm-i915-fbdev-Discard-BIOS-framebuffers-exceeding-h.patch
+t2/8001-Add-APFS-driver.patch
+t2/8002-Necessary-modifications-to-build-APFS-with-the-kerne.patch
+t2/9003-PATCH-wireless-next-v2-wifi-brcmfmac-Improve-D3-substate-entering-timeout-handling.patch
+t2/9006-wifi-brcmfmac-keep-ND-offload-off-on-the-BCM4355-and.patch
+0001-trixie-package-integration.patch
