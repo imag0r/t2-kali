@@ -59,10 +59,12 @@ exec /bin/bash /var/lib/t2-smoke/guest.sh install
 EOF
 genisoimage -quiet -follow-links -rock -joliet -volid cidata -output seed.iso seed
 
-# Debian's SHA512SUMS for this dated image, not a moving latest/ URL.
-build=20261130-2678
+# Keep the guest image no newer than the locked APT snapshot. A newer image can
+# contain a security-updated runtime with an older -dev package in the snapshot,
+# making an otherwise valid local kernel package impossible to install.
+build=20261123-2671
 base="https://cloud.debian.org/images/cloud/trixie/$build/debian-13-genericcloud-amd64-$build.qcow2"
-digest=f5bb8e84eb2b99de53f38b2cfaad68364bdcebace3007235c367678f03b628d18b09fc20ee214c25c85a6f3e6eb4cdb68fce9978337e8939ca1f35d76ecf8407
+digest=76488ba3bea2349cc595fedad7748b8ba98d6b36da398eaf2bbbae3db896ba1017d4ff41cd277926784cef2c1c11145a0d600f9b4afde9b8f174d698db0cda03
 echo "QEMU base: $base (SHA512 $digest); guest APT snapshot: $snapshot"
 curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' --max-time 360 -o guest.qcow2 "$base"
 printf '%s  guest.qcow2\n' "$digest" | sha512sum --check --strict
