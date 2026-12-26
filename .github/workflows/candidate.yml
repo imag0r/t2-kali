@@ -63,7 +63,12 @@ jobs:
           gh release create "$tag" assets/* --target "$GITHUB_SHA" --draft --prerelease --latest=false \
             --title "$tag" --notes "Trixie amd64 candidate; not hardware validated. Build: https://github.com/$GH_REPO/actions/runs/$RUN. See INSTALL.md at the release tag."
           gh release edit "$tag" --draft=false --prerelease --latest=false
-          gh release verify "$tag"
+          # GitHub publishes the immutable-release attestation asynchronously after draft->published.
+          for attempt in $(seq 1 12); do
+            if gh release verify "$tag"; then break; fi
+            (( attempt < 12 )) || exit 1
+            sleep 5
+          done
   apt-pages:
     needs: candidate
     if: vars.APT_PAGES_ENABLED == 'true'

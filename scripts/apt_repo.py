@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 from datetime import datetime, timezone
@@ -62,14 +63,39 @@ def parse_ar_members(data):
     return members
 
 
+def hash_file(path, algos=('sha256',)):
+    hashers = {a: hashlib.new(a) for a in algos}
+    size = 0
+    with Path(path).open('rb') as fh:
+        while chunk := fh.read(65536):
+            size += len(chunk)
+            for h in hashers.values():
+                h.update(chunk)
+    return size, {a: h.hexdigest() for a, h in hashers.items()}
+
+
 def read_deb_control_text(deb_path):
+    dpkg_deb = shutil.which('dpkg-deb')
+    if dpkg_deb:
+        res = subprocess.run([dpkg_deb, '-f', str(deb_path)], check=True, capture_output=True, text=True)
+        return res.stdout.strip()
     members = parse_ar_members(Path(deb_path).read_bytes())
     if members.get('debian-binary') != b'2.0\n':
         raise ValueError(f'unexpected debian-binary in {deb_path}')
     ctrl_name = next((n for n in members if n.startswith('control.tar')), None)
     if not ctrl_name:
         raise ValueError(f'missing control.tar in {deb_path}')
-    with tarfile.open(fileobj=io.BytesIO(members[ctrl_name]), mode='r:*') as tf:
+    raw_ctrl = members[ctrl_name]
+    if ctrl_name.endswith('.zst'):
+        try:
+            from compression import zstd
+            raw_ctrl = zstd.decompress(raw_ctrl)
+        except ImportError:
+            zstd_bin = shutil.which('zstd')
+            if not zstd_bin:
+                raise ValueError(f'zstd control archive unsupported without dpkg-deb or zstd: {deb_path}')
+            raw_ctrl = subprocess.run([zstd_bin, '-dc'], input=raw_ctrl, check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(raw_ctrl), mode='r:*') as tf:
         for member in tf.getmembers():
             if member.isfile() and member.name.lstrip('./') == 'control':
                 return tf.extractfile(member).read().decode('utf-8').strip()
@@ -121,7 +147,8 @@ def verify_release_dir(release_json, release_dir):
     info = {}
     for kind, fname in (('image', images[0]), ('headers', headers[0])):
         fpath = rdir / fname
-        actual_sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
+        _, digests = hash_file(fpath, ('sha256',))
+        actual_sha = digests['sha256']
         if actual_sha != checksums[fname]:
             raise ValueError(f'checksum mismatch for {fname} in {tag}')
         ctrl_text = read_deb_control_text(fpath)
@@ -222,17 +249,17 @@ def build_metapackage_deb(out_dir, kernel_release, deb_version, repo):
 
 
 def format_packages_stanza(deb_path, rel_pool_path):
-    raw = Path(deb_path).read_bytes()
+    size, digests = hash_file(deb_path, ('md5', 'sha1', 'sha256'))
     ctrl_lines = [
         line for line in read_deb_control_text(deb_path).splitlines()
         if not re.match(r'^(Filename|Size|MD5sum|SHA1|SHA256):', line)
     ]
     ctrl_lines.extend([
         f'Filename: {rel_pool_path}',
-        f'Size: {len(raw)}',
-        f'MD5sum: {hashlib.md5(raw).hexdigest()}',
-        f'SHA1: {hashlib.sha1(raw).hexdigest()}',
-        f'SHA256: {hashlib.sha256(raw).hexdigest()}',
+        f'Size: {size}',
+        f'MD5sum: {digests["md5"]}',
+        f'SHA1: {digests["sha1"]}',
+        f'SHA256: {digests["sha256"]}',
     ])
     return '\n'.join(ctrl_lines) + '\n'
 
@@ -365,7 +392,8 @@ def build_site(work_dir, site_dir, repo, site_url, pubkey_path, spec):
 
     def stage_deb(src_path):
         src = Path(src_path)
-        sha = hashlib.sha256(src.read_bytes()).hexdigest()
+        _, digests = hash_file(src, ('sha256',))
+        sha = digests['sha256']
         dest = pool / src.name
         if src.name in pool_hashes:
             if pool_hashes[src.name] != sha:
