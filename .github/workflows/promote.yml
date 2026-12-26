@@ -54,3 +54,13 @@ jobs:
         run: |
           gh release edit "$TAG" --prerelease=false --latest \
             --notes "MacBookPro15,2 validation: $REPORT. Tested SHA256SUMS: $TESTED_HASH. See INSTALL.md at the release tag."
+  apt-pages:
+    needs: promote
+    if: vars.APT_PAGES_ENABLED == 'true'
+    uses: ./.github/workflows/apt-pages.yml
+    permissions:
+      contents: read
+      attestations: read
+      pages: write
+      id-token: write
+    secrets: inherit

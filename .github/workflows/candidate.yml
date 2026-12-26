@@ -64,3 +64,13 @@ jobs:
             --title "$tag" --notes "Trixie amd64 candidate; not hardware validated. Build: https://github.com/$GH_REPO/actions/runs/$RUN. See INSTALL.md at the release tag."
           gh release edit "$tag" --draft=false --prerelease --latest=false
           gh release verify "$tag"
+  apt-pages:
+    needs: candidate
+    if: vars.APT_PAGES_ENABLED == 'true'
+    uses: ./.github/workflows/apt-pages.yml
+    permissions:
+      contents: read
+      attestations: read
+      pages: write
+      id-token: write
+    secrets: inherit

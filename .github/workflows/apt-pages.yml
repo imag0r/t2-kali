@@ -1,0 +1,158 @@
+name: Publish APT repository to GitHub Pages
+on:
+  workflow_dispatch:
+    inputs:
+      max_candidates:
+        description: Maximum candidate releases kept in trixie-candidate (1-5)
+        required: false
+        default: '2'
+        type: string
+      max_stable:
+        description: Maximum promoted stable releases kept in trixie (1-5)
+        required: false
+        default: '2'
+        type: string
+  workflow_call:
+    inputs:
+      max_candidates:
+        required: false
+        default: '2'
+        type: string
+      max_stable:
+        required: false
+        default: '2'
+        type: string
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build-apt:
+    if: github.event.repository.private == false && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: apt-pages
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LC_ALL: C
+      MAX_CANDIDATES: ${{ inputs.max_candidates || '2' }}
+      MAX_STABLE: ${{ inputs.max_stable || '2' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure GitHub Pages metadata
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Select and verify immutable releases
+        run: |
+          [[ $MAX_CANDIDATES =~ ^[1-5]$ && $MAX_STABLE =~ ^[1-5]$ ]]
+          work=$RUNNER_TEMP/apt-work
+          mkdir -p "$work"
+          gh api "repos/$GH_REPO/releases?per_page=100" \
+            | python3 scripts/apt_repo.py select-releases --max-candidates "$MAX_CANDIDATES" --max-stable "$MAX_STABLE" \
+            > "$work/spec.json"
+          cat "$work/spec.json"
+          mapfile -t tags < <(jq -r '.all[]' "$work/spec.json")
+          (( ${#tags[@]} > 0 )) || { echo 'No published immutable t2-kali releases found.'; exit 1; }
+          for tag in "${tags[@]}"; do
+            rdir="$work/$tag"
+            mkdir -p "$rdir"
+            gh release verify "$tag"
+            gh api "repos/$GH_REPO/releases/tags/$tag" > "$rdir/release.json"
+            gh release download "$tag" -D "$rdir" -p 'SHA256SUMS' -p 'linux-image-*_amd64.deb' -p 'linux-headers-*_amd64.deb'
+            sha=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)
+            gh attestation verify "$rdir/SHA256SUMS" --repo "$GH_REPO" --deny-self-hosted-runners \
+              --source-ref "$GITHUB_REF" --source-digest "$sha" --signer-workflow "$GH_REPO/.github/workflows/candidate.yml"
+          done
+      - name: Build, sign and verify APT repository
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          [[ -n $APT_GPG_PRIVATE_KEY ]] || { echo 'Set APT_GPG_PRIVATE_KEY in the apt-pages environment (see README).'; exit 1; }
+          work=$RUNNER_TEMP/apt-work
+          site=$RUNNER_TEMP/apt-site
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          install -d -m 0700 "$GNUPGHOME"
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          [[ -n $fpr ]]
+          gpg --batch --yes --armor --export "$fpr" > "$work/KEY.gpg"
+
+          python3 scripts/apt_repo.py build-site \
+            --work "$work" --out "$site" --repo "$GH_REPO" \
+            --site-url "${SITE_URL:-https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}}" \
+            --pubkey "$work/KEY.gpg" --spec "$work/spec.json"
+
+          gpg_args=(--batch --yes --pinentry-mode loopback --digest-algo SHA256 --local-user "$fpr")
+          if [[ -n ${APT_GPG_PASSPHRASE:-} ]]; then
+            printf '%s' "$APT_GPG_PASSPHRASE" > "$GNUPGHOME/pass"
+            chmod 0600 "$GNUPGHOME/pass"
+            gpg_args+=(--passphrase-file "$GNUPGHOME/pass")
+          fi
+          for suite in trixie trixie-candidate; do
+            gpg "${gpg_args[@]}" --clearsign -o "$site/dists/$suite/InRelease" "$site/dists/$suite/Release"
+            gpg "${gpg_args[@]}" --armor --detach-sign -o "$site/dists/$suite/Release.gpg" "$site/dists/$suite/Release"
+          done
+
+          # Verify every .deb, signature, and a real apt-get update before deploying.
+          for deb in "$site"/pool/main/*.deb; do
+            dpkg-deb --info "$deb" >/dev/null
+            dpkg-deb --contents "$deb" >/dev/null
+          done
+          gpg --batch --dearmor -o "$work/keyring.gpg" "$site/KEY.gpg"
+          for suite in trixie trixie-candidate; do
+            gpgv --keyring "$work/keyring.gpg" "$site/dists/$suite/Release.gpg" "$site/dists/$suite/Release"
+            gpgv --keyring "$work/keyring.gpg" "$site/dists/$suite/InRelease"
+          done
+
+          python3 -m http.server 18080 --bind 127.0.0.1 --directory "$site" >/dev/null 2>&1 &
+          srv=$!
+          trap 'kill "$srv" 2>/dev/null || true; rm -rf "$GNUPGHOME"' EXIT
+          sleep 1
+          apt_tmp=$RUNNER_TEMP/apt-check
+          mkdir -p "$apt_tmp/lists/partial" "$apt_tmp/cache/archives/partial" "$apt_tmp/etc/preferences.d"
+          : > "$apt_tmp/status"
+          cat > "$apt_tmp/t2-kali.sources" <<EOF
+          Types: deb
+          URIs: http://127.0.0.1:18080
+          Suites: trixie trixie-candidate
+          Components: main
+          Architectures: amd64
+          Signed-By: $work/keyring.gpg
+          EOF
+          apt_opts=(
+            -o "APT::Architecture=amd64"
+            -o "Dir::Etc::sourcelist=/dev/null"
+            -o "Dir::Etc::sourceparts=$apt_tmp"
+            -o "Dir::Etc::preferences=/dev/null"
+            -o "Dir::Etc::preferencesparts=$apt_tmp/etc/preferences.d"
+            -o "Dir::State::lists=$apt_tmp/lists"
+            -o "Dir::State::status=$apt_tmp/status"
+            -o "Dir::Cache=$apt_tmp/cache"
+          )
+          apt-get "${apt_opts[@]}" update --error-on=any
+          apt-cache "${apt_opts[@]}" policy
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/apt-site
+  deploy:
+    needs: build-apt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

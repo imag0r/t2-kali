@@ -202,7 +202,31 @@ sha256sum --check --strict SHA256SUMS
 sha256sum SHA256SUMS   # record this digest for promotion
 ```
 
-**Path B — Directly from a fresh 1-day `build.yml` artifact (if no prerelease was published):**
+**Path B — From the optional GitHub Pages APT repository (once enabled per `README.md`):**
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://imag0r.github.io/t2-kali/KEY.gpg | sudo gpg --dearmor -o /etc/apt/keyrings/t2-kali.gpg
+sudo chmod 0644 /etc/apt/keyrings/t2-kali.gpg
+
+sudo tee /etc/apt/sources.list.d/t2-kali.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://imag0r.github.io/t2-kali
+Suites: trixie trixie-candidate
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/t2-kali.gpg
+EOF
+
+sudo apt update
+# Candidate suite has NotAutomatic: yes — install an exact candidate by version:
+apt-cache madison linux-t2-kali
+sudo apt install linux-image-6.18.66-t2-kali-<RUN_ID>.<ATTEMPT> linux-headers-6.18.66-t2-kali-<RUN_ID>.<ATTEMPT>
+# After promoting a Mac-tested release to stable, track updates with:
+# sudo apt install linux-t2-kali
+```
+
+**Path C — Directly from a fresh 1-day `build.yml` artifact (or local USB `/mnt/usb/t2-kali`):**
 
 ```bash
 set -euo pipefail
