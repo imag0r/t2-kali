@@ -2,7 +2,7 @@
 
 This fork packages one amd64 kernel for the **MacBookPro15,2 (A1989)**. Debian Trixie owns the host, kernel, firmware and bootloader. Kali Rolling is optional userspace in rootless Podman/Distrobox; it does not supply the host kernel. **Do not add Kali APT sources to Debian.** Use a VM, not Distrobox, for untrusted software.
 
-Start with [installation, physical tests and rollback](INSTALL.md). A green Actions build is evidence about a Debian VM, **not** about the internal SSD, keyboard, Wi-Fi, audio, suspend or recovery on a T2 Mac. Keep a known-good upstream T2 kernel installed.
+For a fresh MacBook installation (Debian 13, upstream T2 fallback, custom kernel, conditional hardware fixes and Kali Distrobox), follow [SETUP-MACBOOK.md](SETUP-MACBOOK.md). For strict candidate verification and rollback on an existing T2 Debian host, see [INSTALL.md](INSTALL.md). A green Actions build is evidence about a Debian VM, **not** about the internal SSD, keyboard, Wi-Fi, audio, suspend or recovery on a T2 Mac. Keep a known-good upstream T2 kernel installed.
 
 ## What is maintained
 
